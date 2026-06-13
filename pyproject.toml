@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "attriscope"
+version = "0.1.0"
+description = "Input-token attribution for LM post-training: diff checkpoints, scale to trajectories, measure faithfulness"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Jacopo Cirica" }]
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.1",
+    "transformers>=4.45",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["attriscope"]
