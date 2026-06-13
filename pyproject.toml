@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "attriscope"
-version = "0.1.0"
+version = "0.2.0"
 description = "Input-token attribution for LM post-training: diff checkpoints, scale to trajectories, measure faithfulness"
 readme = "README.md"
 license = { text = "MIT" }

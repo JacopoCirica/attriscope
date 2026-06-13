@@ -72,6 +72,55 @@ print(res["kept"])
 `judge_fn` is any callable (plug in Claude, GPT, or a local model) — attriscope
 has no API dependency. `build_judge_prompt` gives a default prompt.
 
+## Projected modalities (vision / audio / DNA → soft tokens)
+
+When you inject a new modality as projected embeddings, those soft tokens have
+no token IDs — but gradient attribution is embedding-native, so it scores them
+directly. Compose `inputs_embeds` yourself and split the contribution:
+
+```python
+from attriscope import LM, attribute_embeds, modality_contribution, text_to_embeds
+import torch
+
+lm = LM.load("Qwen/Qwen3-0.6B")
+modality_embeds = my_projector(encoder(image))        # (1, n_mod, d) — your encoder
+text_embeds = text_to_embeds(lm, lm.encode(" is a photo of a cat"))
+inputs_embeds = torch.cat([modality_embeds, text_embeds], dim=1)
+
+attr = attribute_embeds(lm, inputs_embeds, method="integrated_gradients")  # IG = completeness
+mask = torch.zeros(inputs_embeds.shape[1], dtype=torch.bool); mask[:modality_embeds.shape[1]] = True
+print(modality_contribution(attr, mask))   # {'modality_frac': 0.55, 'text_frac': 0.45, ...}
+```
+
+Integrated gradients is the right method here — by completeness the scores sum
+to `log p(answer | full input) − log p(answer | null input)`, a real
+decomposition of how much the modality moved the output. The baseline defaults
+to the pad-token embedding (the zero vector has a singular RMSNorm gradient on
+Qwen/Llama-style models); IG uses midpoint sampling so endpoints never poison
+the integral. See `examples/modality_contribution_demo.py`.
+
+## Chain-of-thought monitorability (span-level)
+
+Is a reasoning step *load-bearing* for the answer, or decorative? Ablate whole
+steps and watch the answer probability:
+
+```python
+from attriscope import LM, Span, cot_faithfulness
+
+res = cot_faithfulness(lm, input_ids, answer_pos=72, step_spans=[
+    Span(20, 30, "step1"), Span(30, 45, "step2"), Span(45, 60, "step3"),
+])
+for s in res["ranked"]:
+    print(s.span.label, s.ablation_drop)     # step3 +0.98  step2 +0.01  step1 -0.00
+print(res["load_bearing"], res["max_step_frac"])
+```
+
+A big drop = the answer genuinely depends on that step (faithful, monitorable);
+a near-zero drop = the visible reasoning isn't what's driving the answer.
+Caveat: ablation lets the model silently recompute, so treat this as
+necessary-but-not-sufficient and pair it with paraphrase/perturbation checks.
+See `examples/cot_faithfulness_demo.py`.
+
 ## Faithfulness
 
 ```python
